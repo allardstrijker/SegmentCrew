@@ -1,3 +1,7 @@
+## Browser demo
+
+[Open SegmentCrew Web](https://allardstrijker.github.io/SegmentCrew/). The web version uses your device clock, defaults to Europe/Amsterdam, and includes a selectable minute transition and fullscreen mode. It is a JavaScript port of the animation logic; no ESP32, Wi-Fi setup or build is required. The original ESP32 firmware below is unchanged.
+
 **20:59 → 21:00** · A 24-second software rendering using the clock’s C++ animation code.
 
 Linux setup after cloning — run `chmod +x deploy.sh tools/test-deploy.sh` once in the project directory.
