@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111c23">
+<title>SegmentCrew · Webklok</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,-apple-system,sans-serif;background:#0b1117;color:#e8eef3;--muted:#a2b3bf;--line:#26343e;--accent:#9ce7a8}
+*{box-sizing:border-box}body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:clamp(12px,4vw,36px)}main{width:min(100%,850px)}header{display:flex;align-items:end;justify-content:space-between;gap:12px;margin:0 0 18px}h1{font-size:clamp(1.55rem,4vw,2.1rem);letter-spacing:-.04em;margin:0}header p{margin:3px 0 0;color:var(--muted);font-size:.875rem}a{color:inherit;text-underline-offset:3px}header a{color:var(--muted);font-size:.82rem;white-space:nowrap}.display{background:#101c21;border:1px solid #35454e;border-radius:20px;padding:12px;box-shadow:0 20px 70px #0007}.screen{background:#111c21;display:block;position:relative;overflow:hidden;border-radius:10px;aspect-ratio:4/3}canvas{display:block;width:100%;height:100%;image-rendering:pixelated}.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:16px}.control{display:flex;flex-direction:column;gap:6px;flex:1;min-width:120px}.control label{font-size:.75rem;color:var(--muted)}button,select,input{font:inherit;color:inherit;background:#18242e;border:1px solid #344550;border-radius:9px;min-height:44px;padding:9px 13px}button{cursor:pointer;white-space:nowrap}button:hover,select:hover{border-color:#9ce7a8}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:3px}button.primary{background:#9ce7a8;color:#14251c;border-color:#9ce7a8;font-weight:650}button[aria-pressed=true]:not(.primary){border-color:var(--accent);color:var(--accent)}button:disabled,select:disabled{opacity:.5;cursor:default}#status{font-size:.83rem;color:var(--muted);margin:14px 0 0;min-height:1.3em}footer{margin-top:24px;color:var(--muted);font-size:.78rem;line-height:1.5}.demo-field{max-width:140px}.screen:fullscreen{border-radius:0;display:grid;place-items:center;background:#111c21}.screen:fullscreen canvas{width:min(100vw,133.333vh);height:auto;max-height:100vh;aspect-ratio:4/3}body.focus-mode{padding:0}body.focus-mode main{width:100%;max-width:none}body.focus-mode header,body.focus-mode footer,body.focus-mode .controls,body.focus-mode #status{display:none}body.focus-mode .display{padding:0;border:0;border-radius:0;box-shadow:none;background:transparent}body.focus-mode .screen{width:min(100vw,133.333dvh);margin:auto;border-radius:0}#focusExit{display:none;position:fixed;right:12px;top:12px;z-index:3}body.focus-mode #focusExit{display:block;opacity:.65}@media(max-width:550px){.display{padding:7px;border-radius:12px}.screen{border-radius:6px}.control{min-width:110px}header{align-items:flex-start}button{flex:1}.demo-field{max-width:none}.controls{gap:8px}}
+</style>
+</head>
+<body><main>
+<header><div><h1>SegmentCrew</h1><p>Een klok die zichzelf elke minuut verbouwt.</p></div><a href="https://github.com/allardstrijker/SegmentCrew">Broncode</a></header>
+<div class="display"><div class="screen" id="screen"><canvas id="clock" width="320" height="240" role="img" aria-label="Geanimeerde digitale klok"></canvas></div></div>
+<div class="controls">
+<div class="control"><label for="zone">Tijdzone</label><select id="zone"><option value="Europe/Amsterdam">Nederland</option><option value="Australia/Sydney">Sydney</option><option value="local">Apparaattijd</option><option value="UTC">UTC</option></select></div>
+<button id="live" class="primary" aria-pressed="true">Live klok</button>
+<div class="control demo-field"><label for="start">Demo vanaf</label><input id="start" type="time" value="20:59" required></div>
+<button id="demo" aria-pressed="false">Speel overgang</button>
+<div class="control"><label for="speed">Demosnelheid</label><select id="speed"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select></div>
+<button id="fullscreen">Volledig scherm</button>
+</div>
+<p id="status" role="status">Live klok</p>
+<footer>Webversie van <a href="https://github.com/pcupit/SegmentCrew">SegmentCrew van pcupit</a>. Gebaseerd op de MIT gelicentieerde segmenten, planner en pixelillustraties uit de oorspronkelijke firmware. <a href="https://github.com/allardstrijker/SegmentCrew/blob/main/LICENSE">MIT licentie</a>.</footer>
+</main><button id="focusExit">Terug</button>
+<script>
+// Copyright (c) 2026 SegmentCrew contributors
+// JavaScript adaptation of include/Crew.hpp, include/Segments.hpp, include/Readout.hpp,
+// and src/crew.cpp. MIT License; full notice: ../LICENSE.
+'use strict';
+const masks=[0x3f,6,0x5b,0x4f,0x66,0x6d,0x7d,7,0x7f,0x6f];
+const origins=[22,82,186,246],cx=[26,46,46,26,6,6,26],cy=[71,94,136,159,136,94,115];
+const bars=[
+[[10,1],[42,1],[48,6],[42,10],[10,10],[4,6]],
+[[46,10],[51,16],[51,41],[46,47],[42,41],[42,16]],
+[[46,53],[51,59],[51,84],[46,90],[42,84],[42,59]],
+[[10,90],[42,90],[48,94],[42,99],[10,99],[4,94]],
+[[6,53],[10,59],[10,84],[6,90],[1,84],[1,59]],
+[[6,10],[10,16],[10,41],[6,47],[1,41],[1,16]],
+[[10,45],[42,45],[48,50],[42,54],[10,54],[4,50]]];
+const glyphs=[[14,17,17,17,17,17,14],[4,12,4,4,4,4,14],[14,17,1,2,4,8,31],[30,1,1,14,1,1,30],[2,6,10,18,31,2,2],[31,16,16,30,1,1,30],[14,16,16,30,17,17,14],[31,1,2,4,8,8,8],[14,17,17,14,17,17,14],[14,17,17,15,1,1,14],[0,0,4,0,4,0,0],[1,1,2,4,8,16,16]];
+const BOUNDARY=10000, LEAD=3000, EXCHANGE=7000, FLOOR=224, EXIT=12000, GAP=600;
+const abs=Math.abs, trunc=Math.trunc, min=Math.min, max=Math.max;
+const ramp=(t,a,b)=>{if(t<=a)return 0;if(t>=b)return 1;const f=(t-a)/(b-a);return f*f*(3-2*f)};
+const mix=(a,b,f)=>a+trunc((b-a)*f+(b>=a?.5:-.5));
+const face=(h,m)=>[masks[trunc(h/10)],masks[h%10],masks[trunc(m/10)],masks[m%10]];
+const center=j=>({x:origins[trunc(j.slot/7)]+cx[j.slot%7],y:cy[j.slot%7]});
+const pickup=j=>j.mate<0?BOUNDARY:j.passY?5400:4000;
+const latest=j=>j.passY?(j.install?4300:3300):j.mate>=0?(j.install?3800:1800):(j.install?7500:6900);
+const walkX=(j,t)=>t<=j.delay?j.edge:t>=j.arrival?j.base:j.edge+trunc((j.base-j.edge)*(t-j.delay)/(j.arrival-j.delay));
+const clearAt=j=>j.leave+abs(j.exitX-j.base)*8;
+function makePlan(before,after,seed){
+  const jobs=[];let pairs=0,additions=0,passes=0;
+  const rnd=()=>seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+  for(let d=0;d<4;d++)for(let i=0;i<7;i++){
+    const bit=1<<i;if(!((before[d]^after[d])&bit))continue;
+    const install=!!(after[d]&bit);additions+=Number(install);
+    jobs.push({slot:7*d+i,mate:-1,edge:(rnd()>>>31)?355:-35,delay:0,lane:jobs.length%3,install,base:0,arrival:0,passY:0,leave:0,exitX:0});
+  }
+  for(;;){
+    let best=Infinity,a=-1,b=-1;
+    jobs.forEach((j,i)=>{if(j.install||j.mate>=0)return;
+      jobs.forEach((k,n)=>{if(!k.install||k.mate>=0)return;
+        const p=center(j),q=center(k),cost=(p.x-q.x)**2+(p.y-q.y)**2;
+        if(cost<best){best=cost;a=i;b=n}
+      });
+    });
+    if(a<0)break;jobs[a].mate=b;jobs[b].mate=a;jobs[b].lane=jobs[a].lane;pairs++;
+  }
+  jobs.forEach(a=>{
+    if(a.install||a.mate<0)return;const b=jobs[a.mate],p=center(a),q=center(b);
+    if(abs(p.x-q.x)>48||abs(p.y-q.y)>48)return;
+    const mid=trunc((p.x+q.x)/2),dir=p.x<=q.x?1:-1,ax=mid-12*dir,bx=mid+12*dir;
+    if(mid<22||mid>297||jobs.some(k=>k.passY&&(abs(k.base-ax)<18||abs(k.base-bx)<18)))return;
+    a.base=ax;b.base=bx;a.passY=b.passY=trunc((p.y+q.y)/2);passes++;
+  });
+  jobs.forEach((j,i)=>{
+    if(j.passY)return;let best=-1;
+    for(let shift=-16;shift<=16;shift+=2){
+      const x=center(j).x+shift;if(x<10||x>309)continue;let gap=22;
+      jobs.forEach((k,n)=>{if(n<i||k.passY)gap=min(gap,abs(k.base-x))});
+      const score=gap*20-abs(abs(shift)-12);if(score>best){best=score;j.base=x}
+    }
+  });
+  const first=jobs.length>5?-LEAD:0,order=jobs.map((j,i)=>i).sort((a,b)=>latest(jobs[a])-latest(jobs[b]));
+  order.forEach((index,n)=>{
+    const j=jobs[index];let best=Infinity,choice=j;
+    for(const edge of [-35,355]){
+      const walk=min(400+8*abs(edge-j.base),latest(j)-first);
+      for(let t=first;t+walk<=latest(j);t+=200){
+        const trial={...j,edge,delay:t,arrival:t+walk};
+        let cost=(rnd()>>>24)+(edge===j.edge?0:90);
+        const ideal=min(first+n*650,latest(j)-walk);cost+=trunc(abs(t-ideal)/4);
+        for(let k=0;k<n;k++){
+          const other=jobs[order[k]],gap=abs(other.delay-t);
+          if(other.edge===edge&&gap<600)cost+=10000;else if(gap<400)cost+=500;
+          for(let ms=t;ms<trial.arrival+400;ms+=100){
+            if(ms<other.delay||ms>other.arrival+500)continue;
+            const dx=abs(walkX(trial,ms)-walkX(other,ms));if(dx<20)cost+=(20-dx)*15;
+          }
+        }
+        if(cost<best){best=cost;choice=trial}
+      }
+    }jobs[index]=choice;
+  });
+  jobs.forEach(j=>j.exitX=j.base<160?-35:355);
+  const both=jobs.some(j=>j.exitX<0)&&jobs.some(j=>j.exitX>0);let finish=EXIT;
+  jobs.forEach((j,i)=>{
+    const ahead=jobs.filter((k,n)=>k.exitX===j.exitX&&(k.base===j.base?n<i:abs(k.base-j.exitX)<abs(j.base-j.exitX))).length;
+    j.leave=EXIT+(both&&j.exitX>0?GAP/2:0)+ahead*GAP;finish=max(finish,clearAt(j));
+  });
+  return {before,after,jobs,pairs,additions,passes,first,finish};
+}
+function stationary(plan,t){
+ const f=plan.before.slice();
+ for(const j of plan.jobs){
+   const d=trunc(j.slot/7),bit=1<<(j.slot%7);
+   if(j.install&&t>=BOUNDARY)f[d]|=bit;
+   if(!j.install&&t>=pickup(j))f[d]&=~bit;
+ }return f;
+}
+function pose(plan,index,t){
+ const j=plan.jobs[index],pin=center(j),base=j.base,ground=FLOOR-j.lane*6,paired=j.mate>=0,high=!!j.passY,side=j.edge<0?1:-1;
+ const climbStart=paired&&!high&&j.install?8000:j.arrival+400,climbEnd=climbStart+1500;
+ const descent=!j.install&&paired?(high?7700:4600):10500;
+ const height=ramp(t,climbStart,climbEnd)-ramp(t,descent,descent+1400);
+ let x=walkX(j,t),workY=pin.y;
+ if(high){const pass=j.install?1-ramp(t,7450,9000):ramp(t,5900,6600);workY=mix(pin.y,j.passY,pass)}
+ const feet=mix(ground,workY+18,height);
+ let direction=t<climbStart?side:pin.x>base?1:-1,grip=side*6,reach=0,hand=0;
+ if(paired){
+   const other=plan.jobs[j.mate].base,toward=other>base?1:other<base?-1:j.install?-1:1;
+   if(high){
+     hand=ramp(t,6150,6800)-ramp(t,7200,7900);if(hand>0)direction=toward;
+     reach=mix(0,5*toward,hand);grip=mix(6*toward,12*toward,hand);
+   }else{
+     const meet=trunc((base+other)/2);let travel=j.install?ramp(t,3900,7000):ramp(t,6000,7000);travel-=ramp(t,7000,8000);
+     if(travel>0){x=mix(base,meet-10*toward,travel);direction=t<7000?toward:-toward}grip=mix(6*toward,10*toward,travel);
+   }
+ }
+ if(t>=j.leave){direction=j.exitX<0?-1:1;x=t>=clearAt(j)?j.exitX:base+direction*trunc((t-j.leave)/8)}
+ const carrying=j.install?(!paired||t>=EXCHANGE)&&t<BOUNDARY:t>=pickup(j)&&(!paired||t<EXCHANGE);
+ const lock=j.install?ramp(t,9300,BOUNDARY):1-ramp(t,pickup(j),pickup(j)+600);
+ const id=j.slot%7,upright=![0,3,6].includes(id),angle=-.54*(1-hand)*(1-lock)+lock*(upright?-Math.PI/2:0);
+ const load={x:mix(x+grip,pin.x,lock),y:mix(feet-18,pin.y,lock)};
+ const tip=(high&&j.passY<pin.y?j.passY:pin.y)-13;
+ const ladder=mix(ground,tip,ramp(t,climbStart-400,climbStart)-ramp(t,descent+1400,descent+1900));
+ const moving=(t>j.delay&&t<j.arrival)||(height>0&&height<1)||(paired&&!high&&t>(j.install?3900:6000)&&t<8000)||(high&&(j.install?t>7450&&t<9000:t>5900&&t<6600))||(t>j.leave&&t<clearAt(j));
+ const step=moving?(trunc((t-j.delay)/165)%2?1:-1):0;
+ return {x,feet,ladder,ground,direction,step,carrying,load,angle,reach};
+}
+const canvas=document.getElementById('clock'),ctx=canvas.getContext('2d',{alpha:false});
+ctx.imageSmoothingEnabled=false;
+const rgb=n=>`rgb(${Math.round((n>>11)*255/31)},${Math.round(((n>>5)&63)*255/63)},${Math.round((n&31)*255/31)})`;
+const dark=rgb(0x10e4),green=rgb(0x3fee),ink=rgb(0x0842),steel=rgb(0x7410),blue=rgb(0x2b71),yellow=rgb(0xff05),orange=rgb(0xfba0),white=rgb(0xe73c);
+function box(x,y,w,h,color){if(w<=0||h<=0)return;ctx.fillStyle=color;ctx.fillRect(Math.round(x),Math.round(y),w,h)}
+function line(x1,y1,x2,y2,c){ctx.strokeStyle=c;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x1+.5,y1+.5);ctx.lineTo(x2+.5,y2+.5);ctx.stroke()}
+function circle(x,y,r,color){ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill()}
+function bar(v,x,y){ctx.beginPath();v.forEach(([a,b],i)=>i?ctx.lineTo(x+a,y+b):ctx.moveTo(x+a,y+b));ctx.closePath();ctx.fillStyle='#fff';ctx.fill();ctx.strokeStyle=green;ctx.lineWidth=1;ctx.stroke()}
+function field(x,text){for(const c of text){const id=c===':'?10:c==='/'?11:Number(c),g=glyphs[id];if(g)g.forEach((bits,r)=>{for(let col=0;col<5;col++)if(bits&(16>>col))box(x+2*col,11+3*r,2,3,'#fff')});x+=14}}
+function ladder(j,p){if(p.ladder>=p.ground)return;for(const s of [-7,7])box(j.base+s,p.ladder,2,p.ground-p.ladder,steel);for(let y=p.ground-5;y>=p.ladder;y-=9)box(j.base-5,y,12,2,steel)}
+function worker(p){
+ let x=p.x,y=p.feet;if(x<-14||x>334)return;
+ for(const s of [-1,1]){
+  const f=y-(p.step*s>0?3:0),leg=x+s*3+(y===p.ground?s*p.step:0);
+  box(leg-2,y-9,4,f-y+9,blue);box(leg-2+(p.direction<0?-1:0),f-2,5,3,ink);box(leg-2,f-2,4,1,white);
+ }
+ y-=Number(p.step===1);
+ box(x-6,y-17,12,11,ink);box(x-5,y-17,10,9,orange);
+ for(const s of [-3,2])box(x+s,y-16,2,8,yellow);
+ box(x-5,y-12,10,2,white);box(x-5,y-24,10,7,ink);box(x-4+p.direction,y-23,8,5,rgb(0xfe0f));box(x+2*p.direction-1,y-23,2,3,ink);
+ box(x-5,y-27,10,4,yellow);box(x-3,y-29,6,3,yellow);box(x-1,y-28,2,3,rgb(0xfff4));box(x-6+p.direction,y-25,12,2,orange);
+ for(const s of [-1,1]){
+   let hand=p.carrying?y-17:y<p.ground?y-16+s*p.step*4:y-12+s*p.step,end=x+7*s;
+   if(s*p.reach>0){end+=p.reach;hand=y-19}
+   for(let k=0;k<3;k++)line(x+4*s,y-16+k,end,hand+k,blue);box(end-1,hand,3,3,white);
+ }
+}
+function cargo(p){if(!p.carrying)return;const c=Math.cos(p.angle),s=Math.sin(p.angle),v=[[-16,-5],[16,-5],[21,0],[16,4],[-16,4],[-21,0]].map(([x,y])=>[Math.round(c*x-s*y),Math.round(s*x+c*y)]);bar(v,p.load.x,p.load.y)}
+function draw(f,reading,plan,t){
+ box(0,0,320,240,dark);field(22,`${pad(reading.h)}:${pad(reading.m)}:${pad(reading.s)}`);field(162,reading.date);
+ // Browser clock uses device time; indicator is a small green status light, not Wi-Fi state.
+ circle(310,21,3,green);
+ for(let d=0;d<4;d++)for(let i=0;i<7;i++)if(f[d]&(1<<i))bar(bars[i],origins[d],65);
+ if(reading.s%2===0)for(const y of [100,130]){circle(160,y,4,green);circle(160,y,3,'#fff')}
+ box(0,225,320,2,steel);for(let x=0;x<320;x+=16)for(let k=0;k<4;k++)box(x+3-k,228+k,8,1,rgb(0x62e5));
+ if(plan){const poses=plan.jobs.map((j,i)=>pose(plan,i,t));plan.jobs.forEach((j,i)=>ladder(j,poses[i]));
+ for(let lane=2;lane>=0;lane--)plan.jobs.forEach((j,i)=>{if(j.lane===lane){cargo(poses[i]);worker(poses[i])}})}
+}
+const pad=n=>String(n).padStart(2,'0');
+const zone=document.getElementById('zone'),start=document.getElementById('start'),speed=document.getElementById('speed'),live=document.getElementById('live'),demo=document.getElementById('demo'),status=document.getElementById('status');
+let fmt,mode='live',demoEpoch=0,demoReal=0,demoEnd=0,demoSpeed=1,cacheKey='',plan=null,prevLabel='';
+function resetFormatter(){fmt=new Intl.DateTimeFormat('en-GB',{...zone.value==='local'?{}:{timeZone:zone.value},year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});cacheKey=''}
+function reading(epoch){
+ const parts=Object.fromEntries(fmt.formatToParts(new Date(epoch)).map(p=>[p.type,p.value]));
+ return {h:+parts.hour,m:+parts.minute,s:+parts.second,date:`${parts.day}/${parts.month}/${parts.year}`};
+}
+function faceAt(epoch){const r=reading(epoch);return face(r.h,r.m)}
+function demoReading(epoch){const d=new Date(epoch);return {h:d.getUTCHours(),m:d.getUTCMinutes(),s:d.getUTCSeconds(),date:reading(Date.now()).date}}
+function demoFaceAt(epoch){const r=demoReading(epoch);return face(r.h,r.m)}
+function setMode(m){
+ mode=m;cacheKey='';live.classList.toggle('primary',m==='live');demo.classList.toggle('primary',m==='demo');
+ live.setAttribute('aria-pressed',String(m==='live'));demo.setAttribute('aria-pressed',String(m==='demo'));
+}
+function beginDemo(){
+ if(!start.reportValidity())return;const [h,m]=start.value.split(':').map(Number);
+ demoEpoch=Date.UTC(2026,0,1,h,m,47);demoReal=performance.now();demoSpeed=Number(speed.value);
+ demoEnd=demoEpoch+29000;setMode('demo');
+}
+live.addEventListener('click',()=>setMode('live'));demo.addEventListener('click',beginDemo);zone.addEventListener('change',()=>{resetFormatter();setMode('live')});
+speed.addEventListener('change',()=>{if(mode==='demo'){const now=performance.now();demoEpoch=min(demoEnd,demoEpoch+(now-demoReal)*demoSpeed);demoReal=now;demoSpeed=Number(speed.value)}});
+const screen=document.getElementById('screen');
+document.getElementById('fullscreen').onclick=async()=>{if(document.fullscreenElement){await document.exitFullscreen();return}if(screen.requestFullscreen){try{await screen.requestFullscreen();return}catch{}}document.body.classList.add('focus-mode')};
+document.getElementById('focusExit').onclick=()=>document.body.classList.remove('focus-mode');
+document.addEventListener('keydown',e=>{if(e.key==='Escape')document.body.classList.remove('focus-mode')});
+function frame(now){
+ const isDemo=mode==='demo',epoch=isDemo?min(demoEnd,demoEpoch+(now-demoReal)*demoSpeed):Date.now(),minute=Math.floor(epoch/60000)*60000,phase=epoch-minute;
+ const r=(isDemo?demoReading:reading)(epoch),getFace=isDemo?demoFaceAt:faceAt;
+ // Derive the relevant boundary directly, so resuming from a background tab never replays stale work.
+ let due=phase>=47000?minute+60000:phase<20000?minute:0;
+ const key=due?`${mode}|${zone.value}|${due}`:'';
+ if(key!==cacheKey){plan=due?makePlan(getFace(due-60000),getFace(due),(due/60000)>>>0):null;cacheKey=key}
+ const t=due?epoch-due+BOUNDARY:0,active=plan&&t>=plan.first&&t<plan.finish;
+ draw(active?stationary(plan,t):face(r.h,r.m),r,active?plan:null,t);
+ let label=isDemo?(epoch>=demoEnd?'Demo voltooid. Speel opnieuw of kies Live klok.':active?`Demo · ${plan.jobs.length} werkers · ${plan.pairs} hergebruikte segmenten`:'Demo · werkers bereiden de overgang voor'):(active?`Live · ${plan.jobs.length} werkers · ${plan.pairs} hergebruikte segmenten`:'Live klok · '+zone.options[zone.selectedIndex].text);
+ if(label!==prevLabel){status.textContent=label;prevLabel=label}
+ requestAnimationFrame(frame);
+}
+resetFormatter();requestAnimationFrame(frame);
+</script>
+</body></html>
