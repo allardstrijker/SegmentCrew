@@ -1,6 +1,8 @@
 ## Browser demo
 
-[Open SegmentCrew Web](https://allardstrijker.github.io/SegmentCrew/). The web version uses your device clock, defaults to Europe/Amsterdam, and includes a selectable minute transition and fullscreen mode. It is a JavaScript port of the animation logic; no ESP32, Wi-Fi setup or build is required. The original ESP32 firmware below is unchanged.
+[Open the clean SegmentCrew clock](https://allardstrijker.github.io/SegmentCrew/). This view displays only the animated digits and workers, adapts to portrait and landscape, and defaults to Europe/Amsterdam. From Chrome on iPhone, use Share and Add to Home Screen to open it without the browser address bar. The app attempts to keep the screen awake where supported.
+
+[Open the demo and controls](https://allardstrijker.github.io/SegmentCrew/?controls=1) for time zone selection, transition playback, and animation speed. The JavaScript port uses your device clock; no ESP32, Wi-Fi setup or build is required. The original firmware below is unchanged.
 
 **20:59 → 21:00** · A 24-second software rendering using the clock’s C++ animation code.
 

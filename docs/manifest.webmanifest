@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "SegmentCrew",
+  "short_name": "SegmentCrew",
+  "description": "Een geanimeerde digitale klok",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": [
+    "fullscreen",
+    "standalone"
+  ],
+  "background_color": "#101c21",
+  "theme_color": "#101c21",
+  "orientation": "any",
+  "lang": "nl"
+}

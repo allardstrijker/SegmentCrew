@@ -5,9 +5,24 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111c23">
 <title>SegmentCrew · Webklok</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SegmentCrew">
+<script>document.documentElement.classList.toggle('clock-only',new URLSearchParams(location.search).get('controls')!=='1')</script>
 <style>
 :root{color-scheme:dark;font-family:system-ui,-apple-system,sans-serif;background:#0b1117;color:#e8eef3;--muted:#a2b3bf;--line:#26343e;--accent:#9ce7a8}
 *{box-sizing:border-box}body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:clamp(12px,4vw,36px)}main{width:min(100%,850px)}header{display:flex;align-items:end;justify-content:space-between;gap:12px;margin:0 0 18px}h1{font-size:clamp(1.55rem,4vw,2.1rem);letter-spacing:-.04em;margin:0}header p{margin:3px 0 0;color:var(--muted);font-size:.875rem}a{color:inherit;text-underline-offset:3px}header a{color:var(--muted);font-size:.82rem;white-space:nowrap}.display{background:#101c21;border:1px solid #35454e;border-radius:20px;padding:12px;box-shadow:0 20px 70px #0007}.screen{background:#111c21;display:block;position:relative;overflow:hidden;border-radius:10px;aspect-ratio:4/3}canvas{display:block;width:100%;height:100%;image-rendering:pixelated}.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:16px}.control{display:flex;flex-direction:column;gap:6px;flex:1;min-width:120px}.control label{font-size:.75rem;color:var(--muted)}button,select,input{font:inherit;color:inherit;background:#18242e;border:1px solid #344550;border-radius:9px;min-height:44px;padding:9px 13px}button{cursor:pointer;white-space:nowrap}button:hover,select:hover{border-color:#9ce7a8}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:3px}button.primary{background:#9ce7a8;color:#14251c;border-color:#9ce7a8;font-weight:650}button[aria-pressed=true]:not(.primary){border-color:var(--accent);color:var(--accent)}button:disabled,select:disabled{opacity:.5;cursor:default}#status{font-size:.83rem;color:var(--muted);margin:14px 0 0;min-height:1.3em}footer{margin-top:24px;color:var(--muted);font-size:.78rem;line-height:1.5}.demo-field{max-width:140px}.screen:fullscreen{border-radius:0;display:grid;place-items:center;background:#111c21}.screen:fullscreen canvas{width:min(100vw,133.333vh);height:auto;max-height:100vh;aspect-ratio:4/3}body.focus-mode{padding:0}body.focus-mode main{width:100%;max-width:none}body.focus-mode header,body.focus-mode footer,body.focus-mode .controls,body.focus-mode #status{display:none}body.focus-mode .display{padding:0;border:0;border-radius:0;box-shadow:none;background:transparent}body.focus-mode .screen{width:min(100vw,133.333dvh);margin:auto;border-radius:0}#focusExit{display:none;position:fixed;right:12px;top:12px;z-index:3}body.focus-mode #focusExit{display:block;opacity:.65}@media(max-width:550px){.display{padding:7px;border-radius:12px}.screen{border-radius:6px}.control{min-width:110px}header{align-items:flex-start}button{flex:1}.demo-field{max-width:none}.controls{gap:8px}}
+
+/* Default clock display: fit the complete animation in the visible safe area. */
+html.clock-only{background:#101c21;overscroll-behavior:none}
+html.clock-only body{background:#101c21;margin:0;padding:0;width:100%;height:100vh;height:100dvh;min-height:0;overflow:hidden;overscroll-behavior:none}
+html.clock-only main{width:100%;height:100%;max-width:none;display:grid;place-items:center;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+html.clock-only header,html.clock-only .controls,html.clock-only #status,html.clock-only footer,html.clock-only #focusExit{display:none!important}
+html.clock-only .display{width:100%;height:100%;display:grid;place-items:center;background:transparent;padding:0;border:0;border-radius:0;box-shadow:none}
+html.clock-only .screen{width:min(100%,153.846vh);width:min(100%,calc((100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)) * 1.53846154));aspect-ratio:20/13;border-radius:0;background:#101c21;touch-action:manipulation}
+html.clock-only .screen:fullscreen{width:100%;height:100%;aspect-ratio:auto}
+html.clock-only .screen:fullscreen canvas{width:min(100vw,153.846vh);height:auto;max-height:100vh;aspect-ratio:20/13}
 </style>
 </head>
 <body><main>
@@ -150,7 +165,9 @@ function pose(plan,index,t){
  const step=moving?(trunc((t-j.delay)/165)%2?1:-1):0;
  return {x,feet,ladder,ground,direction,step,carrying,load,angle,reach};
 }
-const canvas=document.getElementById('clock'),ctx=canvas.getContext('2d',{alpha:false});
+const clockOnly=document.documentElement.classList.contains('clock-only');
+const canvas=document.getElementById('clock');if(clockOnly)canvas.height=208;
+const ctx=canvas.getContext('2d',{alpha:false});
 ctx.imageSmoothingEnabled=false;
 const rgb=n=>`rgb(${Math.round((n>>11)*255/31)},${Math.round(((n>>5)&63)*255/63)},${Math.round((n&31)*255/31)})`;
 const dark=rgb(0x10e4),green=rgb(0x3fee),ink=rgb(0x0842),steel=rgb(0x7410),blue=rgb(0x2b71),yellow=rgb(0xff05),orange=rgb(0xfba0),white=rgb(0xe73c);
@@ -179,14 +196,19 @@ function worker(p){
 }
 function cargo(p){if(!p.carrying)return;const c=Math.cos(p.angle),s=Math.sin(p.angle),v=[[-16,-5],[16,-5],[21,0],[16,4],[-16,4],[-21,0]].map(([x,y])=>[Math.round(c*x-s*y),Math.round(s*x+c*y)]);bar(v,p.load.x,p.load.y)}
 function draw(f,reading,plan,t){
- box(0,0,320,240,dark);field(22,`${pad(reading.h)}:${pad(reading.m)}:${pad(reading.s)}`);field(162,reading.date);
- // Browser clock uses device time; indicator is a small green status light, not Wi-Fi state.
- circle(310,21,3,green);
+ ctx.save();if(clockOnly)ctx.translate(0,-32);
+ box(0,0,320,240,dark);
+ if(!clockOnly){
+   field(22,`${pad(reading.h)}:${pad(reading.m)}:${pad(reading.s)}`);field(162,reading.date);
+   // Browser clock uses device time; indicator is not Wi-Fi state.
+   circle(310,21,3,green);
+ }
  for(let d=0;d<4;d++)for(let i=0;i<7;i++)if(f[d]&(1<<i))bar(bars[i],origins[d],65);
  if(reading.s%2===0)for(const y of [100,130]){circle(160,y,4,green);circle(160,y,3,'#fff')}
  box(0,225,320,2,steel);for(let x=0;x<320;x+=16)for(let k=0;k<4;k++)box(x+3-k,228+k,8,1,rgb(0x62e5));
  if(plan){const poses=plan.jobs.map((j,i)=>pose(plan,i,t));plan.jobs.forEach((j,i)=>ladder(j,poses[i]));
  for(let lane=2;lane>=0;lane--)plan.jobs.forEach((j,i)=>{if(j.lane===lane){cargo(poses[i]);worker(poses[i])}})}
+ ctx.restore();
 }
 const pad=n=>String(n).padStart(2,'0');
 const zone=document.getElementById('zone'),start=document.getElementById('start'),speed=document.getElementById('speed'),live=document.getElementById('live'),demo=document.getElementById('demo'),status=document.getElementById('status');
@@ -226,6 +248,22 @@ function frame(now){
  let label=isDemo?(epoch>=demoEnd?'Demo voltooid. Speel opnieuw of kies Live klok.':active?`Demo · ${plan.jobs.length} werkers · ${plan.pairs} hergebruikte segmenten`:'Demo · werkers bereiden de overgang voor'):(active?`Live · ${plan.jobs.length} werkers · ${plan.pairs} hergebruikte segmenten`:'Live klok · '+zone.options[zone.selectedIndex].text);
  if(label!==prevLabel){status.textContent=label;prevLabel=label}
  requestAnimationFrame(frame);
+}
+// A tap can enter real fullscreen on browsers that provide it. iOS home screen
+// installation is the reliable route to a browser-chrome-free display.
+let wakeLock=null,wakePending=false;
+async function keepAwake(){
+ if(!clockOnly || !navigator.wakeLock || document.visibilityState!=='visible' || wakePending || (wakeLock && !wakeLock.released))return;
+ wakePending=true;
+ try{wakeLock=await navigator.wakeLock.request('screen')}catch{}finally{wakePending=false}
+}
+if(clockOnly){
+ screen.addEventListener('click',async()=>{
+   keepAwake();
+   if(!document.fullscreenElement && screen.requestFullscreen){try{await screen.requestFullscreen()}catch{}}
+ });
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')keepAwake()});
+ keepAwake();
 }
 resetFormatter();requestAnimationFrame(frame);
 </script>
